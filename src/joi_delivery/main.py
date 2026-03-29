@@ -3,14 +3,14 @@ from http import HTTPStatus
 import uvicorn
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
+from fastapi.openapi.docs import get_redoc_html
 from loguru import logger
 from starlette.responses import JSONResponse
 
-from joi_delivery.generator.app_initializer import initialize_data
+from joi_delivery.db.models import Base
+from joi_delivery.db.seed import seed_database_if_empty
 from joi_delivery.router import router
-from joi_delivery.service.cart_service import CartService
-from joi_delivery.service.product_service import ProductService
-from joi_delivery.service.user_service import UserService
+from joi_delivery.db.session import SessionLocal, engine
 
 
 def create_app() -> FastAPI:
@@ -18,22 +18,16 @@ def create_app() -> FastAPI:
         title="JOI Delivery",
         description="A thoughtful, technology-first food and grocery delivery platform",
         version="0.1.0",
+        redoc_url=None,
     )
 
     app.include_router(router)
 
-    # Initialize services with static seed data
-    seed_data = initialize_data()
-
-    app.state.user_service = UserService(users=seed_data["users"])
-    app.state.product_service = ProductService(products=seed_data["grocery_products"])
-    app.state.cart_service = CartService(
-        user_service=app.state.user_service,
-        product_service=app.state.product_service,
-        cart_for_users=seed_data["cart_for_users"],
-    )
-
-    logger.info("Services initialized with static seed data")
+    # Create tables + seed initial data once.
+    Base.metadata.create_all(bind=engine)
+    with SessionLocal() as db:
+        seed_database_if_empty(db)
+    logger.info("Database initialized (schema created + seed if empty)")
 
     @app.exception_handler(RequestValidationError)
     async def custom_validation_exception_handler(request, e):
@@ -46,6 +40,15 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
+
+
+@app.get("/redoc", include_in_schema=False)
+def custom_redoc():
+    return get_redoc_html(
+        openapi_url=app.openapi_url,
+        title="API Docs",
+        redoc_js_url="https://cdn.jsdelivr.net/npm/redoc@2.1.3/bundles/redoc.standalone.js"
+    )
 
 
 def main():

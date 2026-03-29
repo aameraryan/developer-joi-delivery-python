@@ -48,9 +48,18 @@ class TestCartController:
     def sample_cart(self, sample_user, sample_store):
         return Cart(cart_id="cart101", outlet=sample_store, user=sample_user)
 
+    @patch("joi_delivery.service.product_service.ProductService.get_product")
     @patch("joi_delivery.controller.cart_controller.CartService.add_product_to_cart_for_user")
-    def test_should_add_the_requested_product_to_the_cart(self, mock_add_product, client):
-        # Mock the service method to return the expected format
+    def test_should_add_the_requested_product_to_the_cart(self, mock_add_product, mock_get_product, client):
+        # Mock the ProductService to return a valid product
+        mock_get_product.return_value = {
+            "product_id": "product101",
+            "product_name": "Wheat Bread",
+            "mrp": 10.5,
+            "store": {"outlet_id": "store101"},
+        }
+
+        # Mock the CartService to return the expected format
         mock_add_product.return_value = {
             "cart": {"cart_id": "cart101", "outlet": {}, "user": {}, "products": []},
             "product": {
@@ -105,3 +114,37 @@ class TestCartController:
         assert "outlet" in data
         assert "user" in data
         assert "products" in data
+
+    def test_add_to_cart_with_invalid_product_id(self, client):
+        # Arrange
+        invalid_product_id = "nonexistent-product-id"
+        user_id = "valid-user-id"
+        outlet_id = "valid-outlet-id"
+        request_payload = {
+            "product_id": invalid_product_id,
+            "quantity": 1,
+            "user_id": user_id,
+            "outlet_id": outlet_id,
+        }
+
+        # Act
+        response = client.post("/cart/product", json=request_payload)
+
+        # Assert
+        assert response.status_code == 400
+        assert response.json() == {"detail": "Product with given ID does not exist."}
+
+    @pytest.fixture(autouse=True)
+    def mock_product_service(self, client):
+        class MockProductService:
+            def get_product(self, product_id, outlet_id):
+                if product_id == "product101" and outlet_id == "store101":
+                    return {
+                        "product_id": "product101",
+                        "product_name": "Wheat Bread",
+                        "mrp": 10.5,
+                        "store": {"outlet_id": "store101"},
+                    }
+                return None
+
+        client.app.state.product_service = MockProductService()
