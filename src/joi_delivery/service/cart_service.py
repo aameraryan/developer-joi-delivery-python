@@ -2,6 +2,7 @@ from typing import Optional
 
 from ..controller.models import AddProductRequest, CartProductInfo
 from ..domain.cart import Cart
+from ..domain.cart_item import CartItem
 from ..domain.user import User
 from ..service.product_service import ProductService
 from ..service.user_service import UserService
@@ -17,9 +18,10 @@ class CartService:
         user = self.user_service.fetch_user_by_id(add_product_request.user_id)
         cart = self.fetch_cart_for_user(user)
         product = self.product_service.get_product(add_product_request.product_id, add_product_request.outlet_id)
-        cart.products.append(product)
+        cart_item = CartItem(product=product, quantity=add_product_request.quantity, instructions=add_product_request.instructions)
+        cart.items.append(cart_item)
 
-        result = CartProductInfo(cart=cart.to_json(), product=product.to_json(), selling_price=product.selling_price)
+        result = CartProductInfo(cart=cart.to_json(), product=product.to_json(), selling_price=product.selling_price, quantity=cart_item.quantity, instructions=cart_item.instructions)
         return result
 
     def get_cart_for_user(self, user_id: str) -> Optional[Cart]:

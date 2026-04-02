@@ -52,13 +52,15 @@ class TestCartController:
     def test_should_add_the_requested_product_to_the_cart(self, mock_add_product, client):
         # Mock the service method to return the expected format
         mock_add_product.return_value = {
-            "cart": {"cart_id": "cart101", "outlet": {}, "user": {}, "products": []},
+            "cart": {"cart_id": "cart101", "outlet": {}, "user": {}, "items": []},
             "product": {
                 "product_id": "product101",
                 "product_name": "Wheat Bread",
                 "mrp": 10.5,
             },
             "selling_price": 10.5,
+            "quantity": 1,
+            "instructions": None,
         }
 
         url = "/cart/product"
@@ -90,7 +92,7 @@ class TestCartController:
                 email="john.doe@gmail.com",
                 phone_number="123456789",
             ),
-            products=[],
+            items=[],
         )
         mock_get_cart.return_value = mock_cart
 
@@ -104,4 +106,4 @@ class TestCartController:
         # Check that all required fields are present
         assert "outlet" in data
         assert "user" in data
-        assert "products" in data
+        assert "items" in data
